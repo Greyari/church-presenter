@@ -1,0 +1,138 @@
+<Window x:Class="ChurchStage.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pengaturan — ChurchStage"
+        Width="560"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{StaticResource BackgroundDarkBrush}">
+    <StackPanel Margin="20">
+        <!-- Header -->
+        <TextBlock Text="Pengaturan Aplikasi"
+                   FontSize="18"
+                   FontWeight="Bold"
+                   Foreground="{StaticResource TextPrimaryBrush}" />
+        <TextBlock Text="Atur pemilihan monitor proyektor, layar panggung, identitas gereja, dan batas pemecahan slide."
+                   FontSize="12"
+                   Foreground="{StaticResource TextMutedBrush}"
+                   Margin="0,3,0,16"
+                   TextWrapping="Wrap" />
+
+        <!-- Pengaturan Monitor -->
+        <GroupBox Header="Konfigurasi Monitor" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="Monitor Output (Proyektor Jemaat)"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           Margin="0,0,0,5" />
+                <ComboBox ItemsSource="{Binding Monitors}"
+                          SelectedItem="{Binding SelectedOutputMonitor, Mode=TwoWay}"
+                          DisplayMemberPath="DisplayName"
+                          Margin="0,0,0,12" />
+
+                <TextBlock Text="Monitor Stage (Layar Panggung / Pemusik)"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           Margin="0,0,0,5" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox Grid.Column="0"
+                              ItemsSource="{Binding Monitors}"
+                              SelectedItem="{Binding SelectedStageMonitor, Mode=TwoWay}"
+                              DisplayMemberPath="DisplayName" />
+                    <Button Grid.Column="2"
+                            Content="Kosongkan"
+                            Padding="10,5"
+                            Click="ClearStageMonitor_Click" />
+                </Grid>
+            </StackPanel>
+        </GroupBox>
+
+        <!-- Identitas Gereja & Logo -->
+        <GroupBox Header="Identitas &amp; Layar Logo (F3)" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="Nama Gereja (ditampilkan jika file logo belum diatur)"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           Margin="0,0,0,5" />
+                <TextBox Text="{Binding ChurchName, UpdateSourceTrigger=PropertyChanged}"
+                         Height="34"
+                         Margin="0,0,0,12" />
+
+                <TextBlock Text="File Gambar Logo (PNG / JPG)"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           Margin="0,0,0,5" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0"
+                             Text="{Binding LogoPath, UpdateSourceTrigger=PropertyChanged}"
+                             Height="34" />
+                    <Button Grid.Column="2"
+                            Content="Pilih File..."
+                            Height="34"
+                            Click="BrowseLogo_Click" />
+                </Grid>
+            </StackPanel>
+        </GroupBox>
+
+        <!-- Pemecahan Slide -->
+        <GroupBox Header="Pemecahan Slide Otomatis" Margin="0,0,0,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Maks Baris per Slide Lagu (1–12)"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               Margin="0,0,0,5" />
+                    <TextBox Text="{Binding MaxLinesPerSlide, UpdateSourceTrigger=PropertyChanged}"
+                             Height="34" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Maks Karakter per Slide Alkitab (60–600)"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               Margin="0,0,0,5" />
+                    <TextBox Text="{Binding MaxCharsPerBibleSlide, UpdateSourceTrigger=PropertyChanged}"
+                             Height="34" />
+                </StackPanel>
+            </Grid>
+        </GroupBox>
+
+        <!-- Tombol Simpan / Batal -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Batal"
+                    Width="100"
+                    IsCancel="True"
+                    Click="Cancel_Click"
+                    Margin="0,0,10,0" />
+            <Button Content="Simpan"
+                    Width="120"
+                    Style="{StaticResource PrimaryButton}"
+                    IsDefault="True"
+                    Click="Save_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,180 @@
+<Window x:Class="ChurchStage.Views.OutputOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:ChurchStage.Controls"
+        Title="ChurchStage - Overlay Output"
+        AllowsTransparency="True"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Focusable="False"
+        IsHitTestVisible="False"
+        WindowStartupLocation="Manual">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid"
+          Background="Transparent"
+          ClipToBounds="True">
+
+        <!-- ==================== MODE NORMAL (LAYERS 2, 3, 4) ==================== -->
+        <Grid x:Name="NormalModeContainer"
+              Visibility="{Binding IsNormalMode, Converter={StaticResource BoolToVis}}">
+
+            <!-- Layer 2a: Peredup latar belakang (Dimmer) — disembunyikan saat Video Mandiri aktif -->
+            <Rectangle x:Name="DimmerLayer"
+                       Fill="Black"
+                       Opacity="{Binding DimmerOpacity}">
+                <Rectangle.Style>
+                    <Style TargetType="{x:Type Rectangle}">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsStandaloneVideoActive}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Rectangle.Style>
+            </Rectangle>
+
+            <!-- Layer 2b: Partikel cahaya ibadah melayang halus (nonaktif saat Video Mandiri/Video BG) -->
+            <Canvas x:Name="ParticlesCanvas"
+                    IsHitTestVisible="False"
+                    ClipToBounds="True"
+                    Visibility="Collapsed" />
+
+            <!-- Layer 2c: Foreground Transparent Lyric Video (.mov/.webm) -->
+            <Grid x:Name="OverlayVideoContainer">
+                <Grid.Style>
+                    <Style TargetType="{x:Type Grid}">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsStandaloneVideoActive}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+
+                <Image x:Name="OverlayVideoImage"
+                       Source="{Binding OverlayVideoFrame}"
+                       Stretch="UniformToFill"
+                       HorizontalAlignment="Stretch"
+                       VerticalAlignment="Stretch"
+                       Visibility="{Binding IsOverlayVideoVisible, Converter={StaticResource BoolToVis}}"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+            </Grid>
+
+            <!-- Layer 3: Tipografi Kinetik Live (KineticLyricPresenter) & Referensi Alkitab -->
+            <Grid x:Name="ContentHostGrid">
+                <controls:KineticLyricPresenter x:Name="KineticLyricView"
+                                                Text="{Binding CurrentText}"
+                                                MotionPreset="{Binding ActiveMotionPreset}"
+                                                FontScale="{Binding ActiveFontScale}"
+                                                AnimationSpeed="{Binding ActiveAnimationSpeed}"
+                                                TextAlignment="{Binding ActiveTextAlignment}"
+                                                AccentWordHighlight="{Binding ActiveAccentWordHighlight}"
+                                                FontFamily="{Binding SelectedFontFamily}"
+                                                BaseFontSize="{Binding MaxFontSize}"
+                                                StrokeThickness="{Binding StrokeThickness}"
+                                                DropShadowEnabled="{Binding DropShadowEnabled}"
+                                                RenderVersion="{Binding KineticRenderVersion}"
+                                                Margin="90,70,90,110"
+                                                Visibility="{Binding ShowContentLayer, Converter={StaticResource BoolToVis}}" />
+
+                <!-- Label Referensi Ayat / Lagu di Sudut Kanan Bawah -->
+                <Grid Margin="64,48,64,72">
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsStandaloneVideoActive}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+
+                    <Border x:Name="ReferenceBadge"
+                            Background="#A6000000"
+                            CornerRadius="6"
+                            Padding="14,6"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Visibility="{Binding HasReference, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding CurrentReference}"
+                                   Foreground="#F3F4F6"
+                                   FontFamily="{Binding SelectedFontFamily}"
+                                   FontSize="24"
+                                   FontWeight="SemiBold" />
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- Layer 4: Pengumuman Darurat (Lower Third / Marquee 60 FPS) -->
+            <Border x:Name="AlertBanner"
+                    VerticalAlignment="Bottom"
+                    Height="60"
+                    Background="#EB111827"
+                    BorderBrush="#EF4444"
+                    BorderThickness="0,3,0,0"
+                    Visibility="{Binding IsAlertVisible, Converter={StaticResource BoolToVis}}">
+                <Grid x:Name="AlertTrackContainer"
+                      ClipToBounds="True"
+                      VerticalAlignment="Stretch"
+                      HorizontalAlignment="Stretch">
+                    <TextBlock x:Name="AlertMarqueeText"
+                               Text="{Binding AlertText}"
+                               Foreground="White"
+                               FontFamily="{Binding SelectedFontFamily}"
+                               FontSize="30"
+                               FontWeight="Bold"
+                               TextWrapping="NoWrap"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Left">
+                        <TextBlock.RenderTransform>
+                            <TranslateTransform x:Name="AlertTranslateTransform" X="0" />
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ==================== MODE LAYAR HITAM (F2) ==================== -->
+        <Border x:Name="BlackScreenCover"
+                Background="Black"
+                Visibility="{Binding IsBlackScreen, Converter={StaticResource BoolToVis}}" />
+
+        <!-- ==================== MODE LAYAR LOGO (F3) ==================== -->
+        <Grid x:Name="LogoScreenCover"
+              Background="Black"
+              Visibility="{Binding IsLogoScreen, Converter={StaticResource BoolToVis}}">
+            <Image x:Name="LogoImage"
+                   Stretch="Uniform"
+                   MaxWidth="760"
+                   MaxHeight="480"
+                   Margin="64"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   RenderOptions.BitmapScalingMode="HighQuality"
+                   Visibility="Collapsed" />
+
+            <TextBlock x:Name="ChurchNameFallbackText"
+                       Text="{Binding ChurchName}"
+                       Foreground="White"
+                       FontFamily="{Binding SelectedFontFamily}"
+                       FontSize="64"
+                       FontWeight="Bold"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Margin="64"
+                       Visibility="Visible" />
+        </Grid>
+    </Grid>
+</Window>
