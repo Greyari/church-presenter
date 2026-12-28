@@ -740,6 +740,146 @@
                         </Border>
                     </Grid>
                 </TabItem>
+
+                <!-- TAB 5: LIRIK VIDEO (OVERLAY TRANSPARAN 1-KLIK) -->
+                <TabItem Header="Lirik Video">
+                    <Grid Margin="2,4,2,2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Info Banner -->
+                        <Border Grid.Row="0"
+                                Background="#1F3B82F6"
+                                BorderBrush="#4D3B82F6"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                Padding="8,6"
+                                Margin="0,0,0,8">
+                            <TextBlock Text="Klik 1x untuk tampilkan video lirik transparan langsung di atas background (mendukung .mov/.webm alpha &amp; video teks latar hitam otomatis transparan)."
+                                       FontSize="11"
+                                       Foreground="#BFDBFE"
+                                       TextWrapping="Wrap" />
+                        </Border>
+
+                        <!-- Tombol Impor & Hentikan -->
+                        <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,8">
+                            <Button Content="Impor"
+                                    Style="{StaticResource PrimaryButton}"
+                                    Padding="6,5"
+                                    FontSize="11.5"
+                                    Margin="0,0,4,0"
+                                    Click="ImportOverlayVideos_Click" />
+                            <Button Content="■ Hentikan"
+                                    Style="{StaticResource DangerButton}"
+                                    Padding="6,5"
+                                    FontSize="11.5"
+                                    Margin="4,0,0,0"
+                                    Command="{Binding StopDirectOverlayVideoCommand}" />
+                        </UniformGrid>
+
+                        <!-- Daftar Video Lirik Transparan (Klik 1x Langsung Tayang) -->
+                        <ListBox Grid.Row="2"
+                                 ItemsSource="{Binding OverlayVideos}"
+                                 SelectedItem="{Binding SelectedOverlayVideo, Mode=TwoWay}"
+                                 SelectionChanged="OverlayVideoList_SelectionChanged"
+                                 Margin="0,0,0,8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type models:VideoPlaylistItem}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="12.5"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding FilePath}"
+                                                       FontSize="10"
+                                                       Foreground="{StaticResource TextMutedBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+
+                                        <Button Grid.Column="1"
+                                                Content="▶"
+                                                Padding="7,3"
+                                                FontSize="10.5"
+                                                ToolTip="Putar video lirik transparan ini"
+                                                Command="{Binding DataContext.PlayDirectOverlayVideoCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <!-- Opsi Pemutaran Overlay -->
+                        <Border Grid.Row="3"
+                                Background="{StaticResource CardBackgroundBrush}"
+                                BorderBrush="{StaticResource BorderDarkBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="8,7">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="1.2*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox Grid.Column="0"
+                                              ItemsSource="{Binding AvailableOverlayPlaybackModes}"
+                                              SelectedItem="{Binding LiveOverlayPlaybackMode, Mode=TwoWay}"
+                                              FontSize="11"
+                                              ToolTip="Mode Putar (StopAtEnd / Loop)" />
+                                    <ComboBox Grid.Column="2"
+                                              ItemsSource="{Binding AvailableOverlayEndBehaviors}"
+                                              SelectedItem="{Binding LiveOverlayEndBehavior, Mode=TwoWay}"
+                                              FontSize="11"
+                                              ToolTip="Perilaku Akhir Frame" />
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="38" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               Text="Cepat"
+                                               FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,6,0" />
+                                    <Slider Grid.Column="1"
+                                            Minimum="0.75"
+                                            Maximum="1.25"
+                                            TickFrequency="0.05"
+                                            Value="{Binding LiveOverlayPlaybackSpeed, Mode=TwoWay}" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding LiveOverlayPlaybackSpeed, StringFormat={}{0:0.00}x}"
+                                               FontSize="10.5"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center" />
+                                    <CheckBox Grid.Column="4"
+                                              Content="Mute"
+                                              IsChecked="{Binding LiveOverlayMuteAudio, Mode=TwoWay}"
+                                              FontSize="11"
+                                              VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </TabItem>
             </TabControl>
 
             <!-- ==================== KOLOM 2: SETLIST (DAFTAR IBADAH) ==================== -->

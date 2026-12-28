@@ -47,6 +47,7 @@ public class VideoPlayerService : IDisposable
     {
         public int SlotIndex { get; init; }
         public string Name { get; init; } = string.Empty;
+        public bool UseRgbaAlpha { get; init; }
         public object FrameLock { get; } = new();
         public MediaPlayer? Player { get; set; }
         public Media? CurrentMedia { get; set; }
@@ -86,7 +87,7 @@ public class VideoPlayerService : IDisposable
     private long _standaloneGeneration;
 
     // Foreground Transparent Overlay Video Player (.mov / .webm alpha)
-    private readonly MediaLayerSlot _overlaySlot = new() { SlotIndex = 3, Name = "OverlayVideoPlayer" };
+    private readonly MediaLayerSlot _overlaySlot = new() { SlotIndex = 3, Name = "OverlayVideoPlayer", UseRgbaAlpha = true };
     private OverlayPlaybackMode _overlayPlaybackMode = OverlayPlaybackMode.StopAtEnd;
     private OverlayEndBehavior _overlayEndBehavior = OverlayEndBehavior.HoldLastFrame;
     private double _overlayPlaybackSpeed = 1.0;
@@ -866,7 +867,12 @@ public class VideoPlayerService : IDisposable
     }
 
     /// <summary>
-    /// Menyalin berkas media bawaan dari folder Assets\Media di direktori aplikasi
+    /// Direktori penyimpanan video lirik overlay transparan (%AppData%\ChurchStage\Media\Overlays).
+    /// </summary>
+    public string OverlayMediaDirectory => Path.Combine(AppLogger.MediaDirectory, "Overlays");
+
+    /// <summary>
+    /// Menyalin berkas media bawaan dari folder Assets\Media (serta Assets\Media\Overlays) di direktori aplikasi
     /// ke folder Media pengguna jika berkas dengan nama yang sama belum ada.
     /// </summary>
     public void SeedBundledMedia()
@@ -874,55 +880,76 @@ public class VideoPlayerService : IDisposable
         try
         {
             string bundledMediaDir = Path.Combine(AppContext.BaseDirectory, "Assets", "Media");
-            if (!Directory.Exists(bundledMediaDir))
+            if (Directory.Exists(bundledMediaDir))
             {
-                return;
-            }
+                Directory.CreateDirectory(AppLogger.MediaDirectory);
 
-            Directory.CreateDirectory(AppLogger.MediaDirectory);
-
-            var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ".png", ".jpg", ".jpeg", ".mp4", ".mov", ".webm"
-            };
-
-            int copiedCount = 0;
-            foreach (string sourceFile in Directory.EnumerateFiles(bundledMediaDir))
-            {
-                string ext = Path.GetExtension(sourceFile);
-                if (string.IsNullOrEmpty(ext) || !allowedExtensions.Contains(ext))
+                var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                 {
-                    continue;
-                }
+                    ".png", ".jpg", ".jpeg", ".mp4", ".mov", ".webm"
+                };
 
-                string fileName = Path.GetFileName(sourceFile);
-                string destinationFile = Path.Combine(AppLogger.MediaDirectory, fileName);
-
-                if (File.Exists(destinationFile))
+                int copiedCount = CopyMissingFiles(bundledMediaDir, AppLogger.MediaDirectory, allowedExtensions);
+                if (copiedCount > 0)
                 {
-                    continue;
-                }
-
-                try
-                {
-                    File.Copy(sourceFile, destinationFile, overwrite: false);
-                    copiedCount++;
-                }
-                catch (Exception fileEx)
-                {
-                    AppLogger.Error($"Gagal menyalin media bawaan '{fileName}'.", fileEx);
+                    AppLogger.Info($"Berhasil menyalin {copiedCount} berkas media bawaan ke '{AppLogger.MediaDirectory}'.");
                 }
             }
 
-            if (copiedCount > 0)
+            // Salin juga video lirik overlay bawaan dari Assets\Media\Overlays ke Media\Overlays
+            Directory.CreateDirectory(OverlayMediaDirectory);
+            string bundledOverlayDir = Path.Combine(AppContext.BaseDirectory, "Assets", "Media", "Overlays");
+            if (Directory.Exists(bundledOverlayDir))
             {
-                AppLogger.Info($"Berhasil menyalin {copiedCount} berkas media bawaan ke '{AppLogger.MediaDirectory}'.");
+                var overlayExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ".mov", ".webm", ".mp4"
+                };
+
+                int copiedOverlays = CopyMissingFiles(bundledOverlayDir, OverlayMediaDirectory, overlayExtensions);
+                if (copiedOverlays > 0)
+                {
+                    AppLogger.Info($"Berhasil menyalin {copiedOverlays} berkas video overlay bawaan ke '{OverlayMediaDirectory}'.");
+                }
             }
         }
         catch (Exception ex)
         {
             AppLogger.Error("Gagal menyalin media bawaan dari Assets\\Media.", ex);
         }
+    }
+
+    private static int CopyMissingFiles(string sourceDir, string destinationDir, HashSet<string> allowedExtensions)
+    {
+        int copiedCount = 0;
+        foreach (string sourceFile in Directory.EnumerateFiles(sourceDir))
+        {
+            string ext = Path.GetExtension(sourceFile);
+            if (string.IsNullOrEmpty(ext) || !allowedExtensions.Contains(ext))
+            {
+                continue;
+            }
+
+            string fileName = Path.GetFileName(sourceFile);
+            string destinationFile = Path.Combine(destinationDir, fileName);
+
+            if (File.Exists(destinationFile))
+            {
+                continue;
+            }
+
+            try
+            {
+                File.Copy(sourceFile, destinationFile, overwrite: false);
+                copiedCount++;
+            }
+            catch (Exception fileEx)
+            {
+                AppLogger.Error($"Gagal menyalin media bawaan '{fileName}'.", fileEx);
+            }
+        }
+
+        return copiedCount;
     }
 
     /// <summary>
@@ -1069,8 +1096,10 @@ public class VideoPlayerService : IDisposable
         slot.UnlockCallback = (opaque, picture, planes) => OnSlotUnlock(slot);
         slot.DisplayCallback = (opaque, picture) => OnSlotDisplay(slot);
 
-        // RV32 menghasilkan 32-bit BGRA sehingga tetap menjaga kanal alpha untuk video transparan
-        slot.Player.SetVideoFormat("RV32", VideoWidth, VideoHeight, VideoPitch);
+        // Overlay transparan memakai RGBA agar kanal alpha 8-bit tetap utuh di LibVLC 3.x;
+        // latar belakang dan video standalone tetap memakai RV32.
+        string chroma = slot.UseRgbaAlpha ? "RGBA" : "RV32";
+        slot.Player.SetVideoFormat(chroma, VideoWidth, VideoHeight, VideoPitch);
         slot.Player.SetVideoCallbacks(slot.LockCallback, slot.UnlockCallback, slot.DisplayCallback);
     }
 
@@ -1254,7 +1283,15 @@ public class VideoPlayerService : IDisposable
                 return;
             }
 
-            Buffer.BlockCopy(slot.PixelBuffer, 0, slot.StagingBuffer, 0, slot.PixelBuffer.Length);
+            if (slot.UseRgbaAlpha)
+            {
+                // Konversi RGBA -> premultiplied BGRA (Pbgra32) agar transparansi alpha tampil tajam di WPF
+                ConvertRgbaToPremultipliedBgra(slot.PixelBuffer, slot.StagingBuffer);
+            }
+            else
+            {
+                Buffer.BlockCopy(slot.PixelBuffer, 0, slot.StagingBuffer, 0, slot.PixelBuffer.Length);
+            }
         }
 
         if (Interlocked.CompareExchange(ref slot.DispatchPending, 1, 0) != 0)
@@ -1284,7 +1321,7 @@ public class VideoPlayerService : IDisposable
                     VideoHeight,
                     96,
                     96,
-                    PixelFormats.Bgra32,
+                    slot.UseRgbaAlpha ? PixelFormats.Pbgra32 : PixelFormats.Bgra32,
                     null);
 
                 lock (slot.FrameLock)
@@ -1368,6 +1405,90 @@ public class VideoPlayerService : IDisposable
         }
     }
 
+    private static void ConvertRgbaToPremultipliedBgra(byte[] src, byte[] dst)
+    {
+        int len = src.Length;
+
+        // Periksa cepat apakah frame memiliki transparansi alpha asli (sampling setiap 16 piksel)
+        bool hasRealAlpha = false;
+        for (int i = 3; i < len; i += 64)
+        {
+            if (src[i] < 250)
+            {
+                hasRealAlpha = true;
+                break;
+            }
+        }
+
+        if (hasRealAlpha)
+        {
+            for (int i = 0; i < len; i += 4)
+            {
+                byte r = src[i];
+                byte g = src[i + 1];
+                byte b = src[i + 2];
+                byte a = src[i + 3];
+
+                if (a == 0)
+                {
+                    dst[i] = 0;
+                    dst[i + 1] = 0;
+                    dst[i + 2] = 0;
+                    dst[i + 3] = 0;
+                }
+                else if (a == 255)
+                {
+                    dst[i] = b;
+                    dst[i + 1] = g;
+                    dst[i + 2] = r;
+                    dst[i + 3] = 255;
+                }
+                else
+                {
+                    dst[i] = (byte)((b * a) / 255);
+                    dst[i + 1] = (byte)((g * a) / 255);
+                    dst[i + 2] = (byte)((r * a) / 255);
+                    dst[i + 3] = a;
+                }
+            }
+
+            return;
+        }
+
+        // Fallback Smooth Luma-Key otomatis jika LibVLC 3.x menghapus kanal alpha (a=255)
+        // atau jika sumber berupa video lirik berlatar hitam dari CapCut/Canva/After Effects
+        for (int i = 0; i < len; i += 4)
+        {
+            byte r = src[i];
+            byte g = src[i + 1];
+            byte b = src[i + 2];
+
+            int maxC = Math.Max(r, Math.Max(g, b));
+            if (maxC <= 14)
+            {
+                dst[i] = 0;
+                dst[i + 1] = 0;
+                dst[i + 2] = 0;
+                dst[i + 3] = 0;
+            }
+            else if (maxC < 56)
+            {
+                int a = (maxC - 14) * 255 / 42;
+                dst[i] = (byte)((b * a) / 255);
+                dst[i + 1] = (byte)((g * a) / 255);
+                dst[i + 2] = (byte)((r * a) / 255);
+                dst[i + 3] = (byte)a;
+            }
+            else
+            {
+                dst[i] = b;
+                dst[i + 1] = g;
+                dst[i + 2] = r;
+                dst[i + 3] = 255;
+            }
+        }
+    }
+
     private static Task EnsureSlotBitmapAsync(MediaLayerSlot slot)
     {
         if (slot.Bitmap != null)
@@ -1382,7 +1503,7 @@ public class VideoPlayerService : IDisposable
                 VideoHeight,
                 96,
                 96,
-                PixelFormats.Bgra32,
+                slot.UseRgbaAlpha ? PixelFormats.Pbgra32 : PixelFormats.Bgra32,
                 null);
         });
     }

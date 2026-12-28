@@ -345,6 +345,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string standalonePlayPauseLabel = "▶ Putar";
 
+    // --- Video Lirik Transparan Langsung (Overlay Videos) ---
+
+    public ObservableCollection<VideoPlaylistItem> OverlayVideos { get; } = new();
+
+    [ObservableProperty]
+    private VideoPlaylistItem? selectedOverlayVideo;
+
     // --- Editor Lirik & Motion Live (Per Slide) ---
 
     [ObservableProperty]
@@ -451,8 +458,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             await ReloadSongsAsync(SongSearchQuery);
             await ReloadBibleVersionsAsync();
 
-            // 3. Salin background bawaan (Assets/Media) lalu muat dan pindai media di folder Media + database
+            // 3. Salin background bawaan (Assets/Media) lalu muat media & video lirik transparan
             _videoPlayer.SeedBundledMedia();
+            LoadOverlayVideos();
             await LoadAndScanMediaLibraryAsync();
 
             // 4. Mulai pemantauan perubahan folder Media secara otomatis
@@ -950,9 +958,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
             validItems.Add(item);
         }
 
-        // Pindai folder Media lokal untuk file baru yang belum tercatat di DB
+        // Pindai folder Media lokal untuk file baru yang belum tercatat di DB (lewati folder Overlays)
         if (Directory.Exists(AppLogger.MediaDirectory))
         {
+            string overlayDir = Path.GetFullPath(_videoPlayer.OverlayMediaDirectory)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+
             IEnumerable<string> files = Directory.EnumerateFiles(AppLogger.MediaDirectory, "*.*", SearchOption.AllDirectories);
             foreach (string filePath in files)
             {
@@ -962,6 +974,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 }
 
                 string normalized = Path.GetFullPath(filePath);
+                if (normalized.StartsWith(overlayDir, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 if (knownPaths.Contains(normalized))
                 {
                     continue;
@@ -1970,6 +1987,169 @@ public partial class MainViewModel : ObservableObject, IDisposable
         VideoPlaylist.Remove(SelectedPlaylistVideo);
         SelectedPlaylistVideo = VideoPlaylist.FirstOrDefault();
         StatusMessage = $"Video \"{name}\" dihapus dari daftar putar.";
+    }
+
+    // --- Video Lirik Transparan Langsung (Tab Lirik Video) ---
+
+    private static readonly HashSet<string> OverlayVideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mov", ".webm", ".mp4"
+    };
+
+    private void LoadOverlayVideos()
+    {
+        try
+        {
+            string overlayDir = _videoPlayer.OverlayMediaDirectory;
+            Directory.CreateDirectory(overlayDir);
+
+            List<VideoPlaylistItem> items = Directory
+                .EnumerateFiles(overlayDir, "*.*", SearchOption.TopDirectoryOnly)
+                .Where(f => OverlayVideoExtensions.Contains(Path.GetExtension(f)))
+                .OrderBy(f => Path.GetFileNameWithoutExtension(f), StringComparer.OrdinalIgnoreCase)
+                .Select(f => new VideoPlaylistItem
+                {
+                    Name = Path.GetFileNameWithoutExtension(f),
+                    FilePath = Path.GetFullPath(f)
+                })
+                .ToList();
+
+            RunOnUiThread(() =>
+            {
+                OverlayVideos.Clear();
+                foreach (VideoPlaylistItem item in items)
+                {
+                    OverlayVideos.Add(item);
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Gagal memindai folder video lirik transparan.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Mengimpor satu atau beberapa file video lirik transparan (.mov/.webm/.mp4) ke daftar OverlayVideos.
+    /// </summary>
+    public void ImportOverlayVideos(string[] filePaths)
+    {
+        if (filePaths is null || filePaths.Length == 0)
+        {
+            return;
+        }
+
+        string overlayDir = _videoPlayer.OverlayMediaDirectory;
+        try
+        {
+            Directory.CreateDirectory(overlayDir);
+        }
+        catch
+        {
+            // Tetap lanjutkan menggunakan path asli jika pembuatan folder gagal
+        }
+
+        VideoPlaylistItem? firstImported = null;
+        int addedCount = 0;
+
+        foreach (string sourcePath in filePaths)
+        {
+            if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+            {
+                continue;
+            }
+
+            if (!OverlayVideoExtensions.Contains(Path.GetExtension(sourcePath)))
+            {
+                continue;
+            }
+
+            string targetPath = Path.GetFullPath(sourcePath);
+            try
+            {
+                string normalizedOverlayDir = Path.GetFullPath(overlayDir)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                    + Path.DirectorySeparatorChar;
+
+                if (!targetPath.StartsWith(normalizedOverlayDir, StringComparison.OrdinalIgnoreCase))
+                {
+                    string fileName = Path.GetFileName(targetPath);
+                    string destPath = Path.Combine(overlayDir, fileName);
+                    if (!File.Exists(destPath))
+                    {
+                        File.Copy(targetPath, destPath, overwrite: false);
+                    }
+
+                    targetPath = Path.GetFullPath(destPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn($"Gagal menyalin video lirik '{sourcePath}' ke folder Overlays, menggunakan path asli: {ex.Message}");
+            }
+
+            VideoPlaylistItem? existing = OverlayVideos.FirstOrDefault(v =>
+                string.Equals(v.FilePath, targetPath, StringComparison.OrdinalIgnoreCase));
+
+            if (existing is not null)
+            {
+                firstImported ??= existing;
+                continue;
+            }
+
+            var newItem = new VideoPlaylistItem
+            {
+                Name = Path.GetFileNameWithoutExtension(targetPath),
+                FilePath = targetPath
+            };
+
+            OverlayVideos.Add(newItem);
+            firstImported ??= newItem;
+            addedCount++;
+        }
+
+        if (firstImported is not null)
+        {
+            SelectedOverlayVideo = firstImported;
+        }
+
+        StatusMessage = addedCount > 0
+            ? $"{addedCount} video lirik transparan berhasil diimpor."
+            : "Tidak ada video lirik transparan baru yang ditambahkan.";
+    }
+
+    [RelayCommand]
+    private async Task PlayDirectOverlayVideoAsync(VideoPlaylistItem? item)
+    {
+        VideoPlaylistItem? target = item ?? SelectedOverlayVideo;
+        if (target is null)
+        {
+            StatusMessage = "Pilih video lirik transparan terlebih dahulu.";
+            return;
+        }
+
+        if (!File.Exists(target.FilePath))
+        {
+            StatusMessage = $"File video lirik transparan tidak ditemukan: \"{target.Name}\".";
+            return;
+        }
+
+        SelectedOverlayVideo = target;
+        StatusMessage = $"Menayangkan video lirik transparan: {target.Name}";
+
+        await _videoPlayer.PlayOverlayVideoAsync(
+            target.FilePath,
+            LiveOverlayPlaybackMode,
+            LiveOverlayEndBehavior,
+            LiveOverlayPlaybackSpeed,
+            LiveOverlayMuteAudio);
+    }
+
+    [RelayCommand]
+    private void StopDirectOverlayVideo()
+    {
+        _videoPlayer.StopOverlayVideo();
+        StatusMessage = "Video lirik transparan dihentikan.";
     }
 
     /// <summary>

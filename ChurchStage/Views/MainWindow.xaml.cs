@@ -140,13 +140,37 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = "Pilih Video Lirik Transparan (.mov / .webm)",
-            Filter = "Video Transparan (*.mov;*.webm)|*.mov;*.webm|Semua File (*.*)|*.*",
+            Filter = "Video Transparan (*.mov;*.webm;*.mp4)|*.mov;*.webm;*.mp4|Semua File (*.*)|*.*",
             CheckFileExists = true
         };
 
         if (dialog.ShowDialog(this) == true)
         {
             _viewModel.AttachOverlayVideoToSlide(dialog.FileName);
+        }
+    }
+
+    private void ImportOverlayVideos_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Impor Video Lirik Transparan",
+            Filter = "Video Lirik (*.mov;*.webm;*.mp4)|*.mov;*.webm;*.mp4|Semua File (*.*)|*.*",
+            Multiselect = true,
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog(this) == true && dialog.FileNames.Length > 0)
+        {
+            _viewModel.ImportOverlayVideos(dialog.FileNames);
+        }
+    }
+
+    private void OverlayVideoList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is VideoPlaylistItem item)
+        {
+            _viewModel.PlayDirectOverlayVideoCommand.Execute(item);
         }
     }
 

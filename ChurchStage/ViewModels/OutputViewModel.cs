@@ -130,6 +130,7 @@ public partial class OutputViewModel : ObservableObject
     private BitmapSource? overlayVideoFrame;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowContentLayer))]
     private bool isOverlayVideoVisible;
 
     [ObservableProperty]
@@ -173,7 +174,7 @@ public partial class OutputViewModel : ObservableObject
     /// <summary>
     /// Bernilai true apabila lapisan konten teks harus ditampilkan pada layar Output.
     /// </summary>
-    public bool ShowContentLayer => IsNormalMode && IsTextVisible && !IsStandaloneVideoActive;
+    public bool ShowContentLayer => IsNormalMode && IsTextVisible && !IsStandaloneVideoActive && !IsOverlayVideoVisible;
 
     /// <summary>
     /// Objek FontFamily WPF berdasarkan <see cref="FontFamilyName"/> yang dipilih.
